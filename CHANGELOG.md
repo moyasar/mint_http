@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+## [1.1.4] - 2026-11-29
+
+- Filter query and fragment params in logs by key. Before, they were logged unfiltered in the request URL and path
+- Filter form-encoded request and response bodies by key
+- Filter user info (credentials) in URLs from logs
+- Symbols in the filter list now also filter headers, query params and form bodies
+- Filter query params, fragments and user info in URL headers (`Location`, `Content-Location`, `Referer`)
+- `filter_param` no longer changes the global filter list
+
 ## [1.1.2] - 2025-05-27
 
 - Log local and remote addresses

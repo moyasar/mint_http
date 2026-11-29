@@ -6,6 +6,7 @@ module MintHttp
   class RequestLogger
     MAX_BODY_SIZE = 15 * 1024
     BODY_ALLOWED_TYPES = [/application\/.+/, /text\/.+/]
+    URL_HEADERS = %w[location content-location referer].freeze
 
     attr_reader :logger
     attr_reader :filter_list
@@ -22,7 +23,7 @@ module MintHttp
     # @param [Array[String|Symbol]] request
     def initialize(logger, filter_list, filter = true)
       @logger = logger
-      @filter_list = filter_list.map(&:downcase)
+      @filter_list = filter_list.map { |keyword| keyword.downcase.to_s }
       @filter = filter
       @time_started = 0.0
       @time_ended = 0.0
@@ -95,7 +96,7 @@ module MintHttp
 
       buffer = String.new(encoding: 'UTF-8')
       buffer << <<~TXT
-        MintHttp Log (#{@request.request_url})
+        MintHttp Log (#{filtered_url(@request.request_url)})
         @@ Timeouts: #{@request.open_timeout}, #{@request.write_timeout}, #{@request.read_timeout}
         @@ Time: #{@time_started.round(3)} -> #{@time_connected.round(3)} connecting: #{time_connecting.round(3)} total: #{@time_total.round(3)} seconds
         @@ TLS: #{tls}
@@ -153,11 +154,11 @@ module MintHttp
       full_path = url.path.dup
 
       if url.query
-        full_path << "?#{url.query}"
+        full_path << "?#{filter_query(url.query)}"
       end
 
       if url.fragment
-        full_path << "##{url.fragment}"
+        full_path << "##{filter_query(url.fragment)}"
       end
 
       full_path
@@ -172,17 +173,59 @@ module MintHttp
         return query
       end
 
-      filtered = CGI::parse(query || '')
-        .to_h { |k, v| [k, lower_case_filter_list.include?(v) ? '[FILTERED]' : v] }
+      query.split('&', -1).map { |pair| filter_pair(pair) }.join('&')
+    end
 
-      URI.encode_www_form(filtered)
+    def filter_pair(pair)
+      parts = pair.split(';', -1)
+      index = parts.index { |part| part.include?('=') && filter_key?(part.split('=', 2).first) }
+      return pair unless index
+
+      (parts[0...index] << "#{parts[index].split('=', 2).first}=[FILTERED]").join(';')
+    end
+
+    def filter_key?(key)
+      name = CGI.unescape(key).scrub.downcase
+      [name, name[/\A[^\[]*/], *name.scan(/\[([^\]]*)\]/).flatten].any? { |k| lower_case_filter_list.include?(k) }
+    end
+
+    def filtered_url(url)
+      logged = url.to_s
+      return logged unless @filter
+
+      logged = logged.sub("#{url.userinfo}@") { '[FILTERED]@' } if url.userinfo
+      logged = logged.sub("?#{url.query}") { "?#{filter_query(url.query)}" } if url.query
+      logged = logged.sub(/##{Regexp.escape(url.fragment)}\z/) { "##{filter_query(url.fragment)}" } if url.fragment
+      logged
     end
 
     def masked_headers(headers, prefix = '')
       headers
         .map { |k, v| [k.split('-').map(&:capitalize).join('-'), v] }
-        .map { |k, v| "#{prefix}#{k}: #{@filter && lower_case_filter_list.include?(k.downcase) ? '[FILTERED]' : v}" }
+        .map { |k, v| "#{prefix}#{k}: #{masked_header(k.downcase, v)}" }
         .join("\n")
+    end
+
+    def masked_header(name, value)
+      return value unless @filter
+      return '[FILTERED]' if lower_case_filter_list.include?(name)
+      return value unless URL_HEADERS.include?(name)
+
+      url = URI.parse(value)
+      filtered = filtered_url(url)
+      filtered == url.to_s ? value : filtered
+    rescue URI::Error
+      masked_url_text(value.to_s.scrub)
+    end
+
+    def masked_url_text(value)
+      if (match = value.match(%r{\A([^/]*//)(.*)@}m))
+        return "#{match[1]}[FILTERED]" if match[2].match?(/[?#]/)
+
+        value = "#{match[1]}[FILTERED]@#{match.post_match}"
+      end
+
+      value.sub(/[?#].*/m) { |rest| "#{rest[0]}[FILTERED]" }
     end
 
     def masked_body(body, type)
@@ -212,6 +255,8 @@ module MintHttp
         redact_json(body)
       elsif type.match?(/xml/)
         redact_xml(body)
+      elsif type.match?(/x-www-form-urlencoded/)
+        filter_query(body.scrub)
       else
         body
       end
