@@ -54,7 +54,7 @@ module MintHttp
       @ssl_max_version = nil
 
       @logger = MintHttp.config.logger
-      @filter_params_list = MintHttp.config.filter_params_list
+      @filter_params_list = MintHttp.config.filter_params_list.dup
       @filter_params = MintHttp.config.filter_params
 
       header('User-Agent' => 'Mint Http')
