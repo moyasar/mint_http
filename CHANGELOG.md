@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+## [1.1.5] - 2026-12-02
+
+- Pool cleanup no longer checks the socket of a connection another request is using
+- A socket error in the pool health check marks the connection unhealthy instead of raising from `acquire` or `release`
+
 ## [1.1.4] - 2026-11-29
 
 - Filter query and fragment params in logs by key. Before, they were logged unfiltered in the request URL and path

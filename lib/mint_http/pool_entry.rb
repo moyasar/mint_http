@@ -59,10 +59,12 @@ class MintHttp::PoolEntry
     end
 
     !socket.closed? && !(socket.wait_readable(0) && client.buffered_socket.eof?)
+  rescue StandardError
+    false
   end
 
   def to_clean?
-    (expired? || !healthy?) && !@acquired
+    !@acquired && (expired? || !healthy?)
   end
 
   private
