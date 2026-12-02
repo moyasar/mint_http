@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    mint_http (1.1.4)
+    mint_http (1.1.5)
       base64
       json
       net-http
