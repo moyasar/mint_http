@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+- Use the proxy in `http_proxy` for requests that don't set one with `via_proxy`, except for hosts in `no_proxy`
+- For HTTPS URLs, raise `OpenTimeoutError` when that proxy times out connecting, and `ConnectionRefusedError` when it refuses
+
 ## [1.1.4] - 2026-11-29
 
 - Filter query and fragment params in logs by key. Before, they were logged unfiltered in the request URL and path

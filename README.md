@@ -142,6 +142,14 @@ MintHttp
   .get('https://icanhazip.com')
 ``` 
 
+When no proxy is set on the request, MintHttp uses the one in the `http_proxy` environment variable, for both HTTP and
+HTTPS URLs. Hosts listed in `no_proxy` are reached directly:
+
+```shell
+http_proxy=http://proxy.example.com:3128
+no_proxy=internal.example.com,partner.example.com:8443
+```
+
 
 ## Pooling Connections
 

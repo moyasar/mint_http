@@ -53,6 +53,11 @@ class MintHttp::NetHttpFactory
     net_http.proxy_user = options[:proxy_user]
     net_http.proxy_pass = options[:proxy_pass]
 
+    unless options[:proxy_address]
+      net_http.proxy_from_env = true
+      net_http.extend(MintHttp::EnvironmentProxy)
+    end
+
     # Timeout
     net_http.open_timeout = options[:open_timeout]
     net_http.write_timeout = options[:write_timeout]
